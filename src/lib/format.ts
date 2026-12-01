@@ -44,7 +44,7 @@ export function formatUpdated(iso: string | null | undefined): string {
   return d.toLocaleString('it-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export type StatusKey = 'open' | 'lifts' | 'soon' | 'stale' | 'closed';
+export type StatusKey = 'open' | 'yesterday' | 'lifts' | 'soon' | 'stale' | 'closed';
 export type Status = { key: StatusKey; label: string; color: string; bg: string };
 
 /** Data di oggi in Svizzera, YYYY-MM-DD */
@@ -61,6 +61,12 @@ function isSummerTime(d: Date) {
     return Date.UTC(y, m, x.getUTCDate() - x.getUTCDay(), 1);
   };
   return d.getTime() >= lastSunday(2) && d.getTime() < lastSunday(9);
+}
+
+function addDays(isoDate: string, days: number): string {
+  const d = new Date(isoDate + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 /** Giorni passati dall'ultimo aggiornamento del bollettino della stazione (null = sconosciuto). */
@@ -82,6 +88,7 @@ export function isStale(r: Resort, now = new Date()): boolean {
 /**
  * Stato per lo sci:
  * - open:   piste aperte oggi (bollettino recente)
+ * - yesterday: oggi non (ancora) aperta, ma ieri sì (la mattina presto)
  * - lifts:  impianti in funzione ma 0 km di piste segnalati (escursionisti, o piste non aggiornate)
  * - stale:  la stazione segnala impianti aperti ma il bollettino è vecchio o senza data
  * - soon:   stagione non ancora iniziata
@@ -102,6 +109,15 @@ export function resortStatus(r: Resort, now = new Date()): Status {
   }
   // Impianti aperti ma 0 km di piste: impianti per escursionisti, oppure la stazione non ha aggiornato le piste
   if (!stale && liftsOpen > 0) return { key: 'lifts', label: 'Impianti aperti', color: '#5B6B8C', bg: '#ECEFF7' };
+  // In stagione ma senza dati aggiornati: non diciamo "Chiusa", perché non lo sappiamo
+  const inSeason = !!r.seasonStart && r.seasonStart <= today && (!r.seasonEnd || today <= r.seasonEnd);
+  if (stale && inSeason && !r.hasCurrentData) {
+    return { key: 'stale', label: 'Dati non disponibili', color: '#9A5B00', bg: '#FFF1DB' };
+  }
+  // La mattina presto il bollettino della notte segna tutto chiuso: se ieri era aperta, lo diciamo
+  if (r.lastOpenDay && r.lastOpenDay.date === addDays(today, -1)) {
+    return { key: 'yesterday', label: 'Aperta ieri', color: '#2E7D57', bg: '#EDF7F1' };
+  }
   if (r.seasonStart && r.seasonStart > today) {
     return { key: 'soon', label: `Apre il ${formatDate(r.seasonStart)}`, color: '#1E5FB8', bg: '#E3EFFC' };
   }

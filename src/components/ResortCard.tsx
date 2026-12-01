@@ -11,6 +11,7 @@ import { colors, radius, shadow, space } from '../theme';
 /** Colore della barra laterale e dei pallini per ogni stato. */
 export const STATUS_ACCENT: Record<StatusKey, string> = {
   open: '#1F9D55',
+  yesterday: '#8BC9A5',
   lifts: '#7C8DB5',
   stale: '#E09B3D',
   soon: '#1E6FD9',

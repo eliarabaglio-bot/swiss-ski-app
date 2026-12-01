@@ -17,7 +17,14 @@ Regola concordata: prima di costruire un APK si manda l'elenco completo all'uten
    - barra di ricerca con icona, filtri più puliti
    - ordinamento "Impianti aperti": prima le stazioni aperte, poi solo impianti, dati vecchi, in apertura, chiuse
    - anteprima: `assets/brand/preview_lista_v1.3.png`
+4. **"Aperta ieri"** (01.12.2026): la mattina presto, quando il bollettino della notte segna ancora tutto chiuso,
+   le stazioni aperte il giorno prima non risultano più "Chiusa".
+5. **"Dati non disponibili" invece di "Chiusa"** (01.12.2026) per le stazioni in stagione che non mandano dati
+   (es. Arosa Lenzerheide, Engelberg).
 
 ## Già attivo senza nuovo APK (arriva con i dati)
+- Doppioni già riconosciuti sempre uniti, anche se una delle due schede smette di mandare dati (01.12.2026)
+- Tolte le schede generali "Davos" e "Klosters" con dati sbagliati (203 km "aperti"); la ricerca porta a Parsenn (01.12.2026)
+- Km di piste chiaramente sbagliati non mostrati (es. "0,1 km" con 46 impianti) (01.12.2026)
 - Gestione delle interruzioni del sito di Svizzera Turismo (16.11.2026)
 - Gradi di pericolo valanghe calcolati ogni ora nel file dei dati (visibili solo con l'APK 1.3.0)

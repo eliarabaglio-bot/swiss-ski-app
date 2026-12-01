@@ -256,6 +256,9 @@ function parseDetail(html) {
   const liftList = parseLifts(L);
   const hasCurrentData = !L.includes('Station does not provide current data!');
   const pistes = fraction(after(L, 'Pistes open (open today/total)')?.value);
+  let pistesChecked = pistes;
+  // km di piste chiaramente sbagliati (es. Ischgl: "0.1/0.2 km" con 46 impianti): meglio non mostrarli
+  if (pistesChecked && pistesChecked.total < 1 && (lifts?.total ?? 0) >= 5) pistesChecked = null;
   const runs = fraction(after(L, /^Runs down to resort \(open today \/ total\)$/)?.value);
   const lastUpdate = L.find((l) => l.startsWith('Last update:'));
   const lu = lastUpdate?.match(/(\d{2})\.(\d{2})\.(\d{4}),?\s*(\d{2}):(\d{2})/);
@@ -276,7 +279,7 @@ function parseDetail(html) {
     snowCondition: after(L, 'Snow condition')?.value ?? null,
     slopeCondition: after(L, 'Slope condition')?.value ?? null,
     lifts,
-    pistesKm: pistes,
+    pistesKm: pistesChecked,
     runsToValley: runs,
     liftsTotalArea: num(after(L, 'Number of lifts in ski area')?.value),
     openFrom: after(L, 'Installations open from')?.value?.replace(' hr', '') ?? null,
@@ -326,13 +329,48 @@ async function fetchWebcams() {
   return cams;
 }
 
+// Coppie già riconosciute come lo stesso comprensorio: restano unite anche quando una delle due
+// smette di mandare dati (la regola automatica qui sotto richiede numeri identici).
+const KNOWN_DUPLICATES = [
+  ['arosa-lenzerheide-66', 'arosa-lenzerheide-123'],
+  ['sedrun-oberalp-andermatt-125', 'andermatt-oberalp-sedrun-111'],
+  ['zernezengadin-56', 'engadin-scuol-zernez-60'],
+  ['st-moritz-77', 'celerinaengadin-119'],
+  ['thyon-4-vallees-143', 'verbier-132'],
+  ['silvaplanaengadin-59', 'silsengadin-117'],
+  ['les-mosses-la-lecherette-329', 'leysin-330'],
+  ['alt-st-johann-toggenburg-204', 'chaeserrugg-toggenburg-203'],
+];
+
+// Schede "generali" di destinazione con dati sbagliati da settimane (es. Davos: 203 km "aperti" a novembre).
+// Le aree vere (Parsenn, Jakobshorn, Madrisa, ...) sono già schede separate: queste vengono tolte e
+// i loro id diventano alias di Davos Klosters Parsenn (preferiti e ricerca continuano a funzionare).
+const EXCLUDED_AGGREGATES = { 'davos-69': 'davos-klosters-parsenn-379', 'klosters-121': 'davos-klosters-parsenn-379' };
+
+function dropAggregates(list) {
+  const out = list.filter((r) => !EXCLUDED_AGGREGATES[r.id]);
+  for (const [id, target] of Object.entries(EXCLUDED_AGGREGATES)) {
+    const removed = list.find((r) => r.id === id);
+    const t = out.find((r) => r.id === target);
+    if (!t) continue;
+    t.aliases = [...new Set([...(t.aliases ?? []), id])];
+    if (removed) t.otherNames = [...new Set([...(t.otherNames ?? []), removed.name, ...(removed.otherNames ?? [])])];
+    for (const a of removed?.aliases ?? []) t.aliases = [...new Set([...t.aliases, a])];
+  }
+  return out;
+}
+
 function mergeDuplicates(list) {
+  const known = new Map();
+  KNOWN_DUPLICATES.forEach((g, i) => g.forEach((id) => known.set(id, i)));
   const same = (a, b) =>
+    (known.has(a.id) && known.get(a.id) === known.get(b.id)) ||
+    (a.lifts && b.lifts && a.pistesKm && b.pistesKm &&
     a.lifts && b.lifts && a.pistesKm && b.pistesKm &&
     a.lifts.total >= 8 && a.pistesKm.total >= 30 &&
     a.lifts.total === b.lifts.total && a.lifts.open === b.lifts.open &&
     a.pistesKm.total === b.pistesKm.total && a.pistesKm.open === b.pistesKm.open &&
-    a.lat != null && b.lat != null && distKm(a, b) < 30;
+    a.lat != null && b.lat != null && distKm(a, b) < 30);
   const used = new Set();
   const out = [];
   for (let i = 0; i < list.length; i++) {
@@ -350,7 +388,11 @@ function mergeDuplicates(list) {
     }
     // la scheda principale: nome più corto; il bollettino aggiornato più di recente
     const main = [...group].sort((a, b) => a.name.length - b.name.length)[0];
-    const newest = [...group].sort((a, b) => (b.reportUpdatedAt ?? '').localeCompare(a.reportUpdatedAt ?? ''))[0];
+    const newest = [...group].sort(
+      (a, b) =>
+        Number(b.hasCurrentData) - Number(a.hasCurrentData) ||
+        (b.reportUpdatedAt ?? '').localeCompare(a.reportUpdatedAt ?? ''),
+    )[0];
     const cams = new Map();
     for (const g of group) for (const c of g.webcams ?? []) cams.set(c.id, c);
     const places = [...new Set(group.map((g) => g.place))];
@@ -508,7 +550,7 @@ async function main() {
 
   // Doppioni: lo stesso comprensorio pubblicato da due località (es. Verbier e Thyon - 4 Vallées).
   // Si riconoscono perché hanno esattamente gli stessi impianti e km di piste e sono vicini.
-  const merged = mergeDuplicates(resorts);
+  const merged = dropAggregates(mergeDuplicates(resorts));
   resorts.length = 0;
   resorts.push(...merged);
 
@@ -537,6 +579,14 @@ async function main() {
       lifts: Math.max(r.lifts?.open ?? 0, same ? p.lifts : 0),
       pistesKm: Math.max(r.pistesKm?.open ?? 0, same ? p.pistesKm : 0),
     };
+    // Ultimo giorno con piste e impianti aperti: serve la mattina presto, quando il bollettino
+    // della notte segna ancora tutto chiuso ("Aperta ieri").
+    if (r.dayPeak.lifts > 0 && r.dayPeak.pistesKm > 0 && r.hasCurrentData) {
+      r.lastOpenDay = { ...r.dayPeak };
+    } else {
+      const lo = prev.get(r.id)?.lastOpenDay ?? (p && p.lifts > 0 && p.pistesKm > 0 ? p : null);
+      r.lastOpenDay = lo ? { date: lo.date, lifts: lo.lifts, pistesKm: lo.pistesKm } : null;
+    }
   }
 
   resorts.sort((a, b) => a.name.localeCompare(b.name, 'it'));

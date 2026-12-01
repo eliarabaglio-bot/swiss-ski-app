@@ -18,7 +18,7 @@ const SORTS: { key: Sort; label: string }[] = [
 
 type StatusFilter = 'tutte' | 'aperte';
 
-const STATUS_RANK: Record<StatusKey, number> = { open: 0, lifts: 1, stale: 2, soon: 3, closed: 4 };
+const STATUS_RANK: Record<StatusKey, number> = { open: 0, yesterday: 1, lifts: 2, stale: 3, soon: 4, closed: 5 };
 
 export default function ResortsScreen() {
   const { resorts, weather, loading, error, dataUpdatedAt, refresh } = useStore();
