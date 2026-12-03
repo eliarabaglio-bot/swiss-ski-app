@@ -55,6 +55,8 @@ export type Resort = {
   webcams?: Webcam[];
   /** Massimo di impianti/km aperti oggi (la sera molte stazioni segnano tutto chiuso). */
   dayPeak?: { date: string; lifts: number; pistesKm: number };
+  /** Cartina delle piste: immagine panoramica (originale + anteprima) e link alla cartina interattiva. */
+  pisteMap?: { image: string | null; thumb: string | null; interactive: string | null } | null;
   /** Ultimo giorno con piste e impianti aperti (per "Aperta ieri" la mattina presto). */
   lastOpenDay?: { date: string; lifts: number; pistesKm: number } | null;
   /** Id e nomi di schede unite a questa (stesso comprensorio pubblicato da più località). */

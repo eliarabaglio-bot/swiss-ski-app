@@ -13,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { PisteMapSection } from '../../components/PisteMap';
 import { StatusBadge } from '../../components/ResortCard';
 import type { Lift, LiftKind, Resort, Webcam } from '../../data/types';
 import { DANGER, SLF_URL } from '../../lib/avalanche';
@@ -99,6 +100,9 @@ export default function ResortScreen() {
           </View>
         </View>
         {weatherError ? <Text style={{ color: colors.bad }}>⚠️ {weatherError}</Text> : null}
+
+        {/* Cartina delle piste, subito sotto il nome e la località */}
+        <PisteMapSection resort={resort} />
 
         <FreshnessBanner resort={resort} />
 

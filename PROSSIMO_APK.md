@@ -22,7 +22,13 @@ Regola concordata: prima di costruire un APK si manda l'elenco completo all'uten
 5. **"Dati non disponibili" invece di "Chiusa"** (01.12.2026) per le stazioni in stagione che non mandano dati
    (es. Arosa Lenzerheide, Engelberg).
 
+6. **Cartina delle piste** (03.12.2026, richiesta dall'utente): sezione subito sotto nome e località nella scheda,
+   con anteprima; toccandola si apre a schermo intero e si ingrandisce con due dita. Pulsante "Cartina interattiva
+   della stazione" quando la stazione ne ha una (92 stazioni). Cartine disponibili per 160 stazioni su 162.
+   Anteprima: `assets/brand/preview_cartina_v1.3.png`
+
 ## Già attivo senza nuovo APK (arriva con i dati)
+- Messaggi delle stazioni ripuliti: prima 37 su 67 contenevano pezzi della pagina ("Show details", "Lifts"...) (03.12.2026)
 - Doppioni già riconosciuti sempre uniti, anche se una delle due schede smette di mandare dati (01.12.2026)
 - Tolte le schede generali "Davos" e "Klosters" con dati sbagliati (203 km "aperti"); la ricerca porta a Parsenn (01.12.2026)
 - Km di piste chiaramente sbagliati non mostrati (es. "0,1 km" con 46 impianti) (01.12.2026)

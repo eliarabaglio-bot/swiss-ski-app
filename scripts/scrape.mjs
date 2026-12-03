@@ -198,20 +198,54 @@ function parseOverview(L) {
 }
 
 function parseComments(L) {
-  const i = L.indexOf('Comments from the station crew:');
-  if (i < 0) return null;
-  const stop = new Set([
+  // Le pagine possono avere più blocchi "Comments from the station crew:" (neve, impianti, prezzi...).
+  // Ogni blocco finisce al primo titolo di sezione o riga di servizio della pagina.
+  const STOP = new Set([
     'Source',
+    'Lifts',
+    'Piste',
+    'Show details',
+    'Close Details',
+    'Key Value List',
+    'Avalanche info: www.slf.ch',
     'Cross-country skiing',
     'Snow Park',
     'Tobogganing',
     'Winter hiking/Snowshoeing',
     'Download winter sports report (PDF)',
     'Opening hours',
+    'Contact',
+    'Tickets',
   ]);
-  const out = [];
-  for (let k = i + 1; k < L.length && out.length < 6 && !stop.has(L[k]); k++) out.push(L[k]);
-  return out.length ? out.join('\n') : null;
+  const blocks = [];
+  for (let i = 0; i < L.length; i++) {
+    if (L[i] !== 'Comments from the station crew:') continue;
+    const lines = [];
+    for (let k = i + 1; k < L.length && lines.length < 8 && !STOP.has(L[k]) && L[k] !== 'Comments from the station crew:'; k++) {
+      lines.push(L[k]);
+    }
+    const text = lines.join(' ').replace(/\s+/g, ' ').trim();
+    if (text.length < 4) continue; // es. "4": resti senza senso
+    if (/\bVAT\b|exchange rate|discount|Rabatt|réduction|TVA/i.test(text)) continue; // note sui prezzi
+    if (!blocks.includes(text)) blocks.push(text);
+  }
+  return blocks.length ? blocks.slice(0, 3).join('\n\n') : null;
+}
+
+/** Cartina delle piste: immagine (panorama) e link alla cartina interattiva della stazione. */
+function parsePisteMap(html) {
+  const img = html.match(/skimapPicture"[^>]*data-sizes="([^" ]+)/)?.[1];
+  // l'URL è "https://img.myswitzerland.com/ext/https://static.stnet.ch/...-o.jpg?q=80..." : teniamo l'originale
+  const original = img ? decode(img).match(/https:\/\/static\.stnet\.ch\/[^?" ]+/)?.[0] ?? null : null;
+  const link = html.match(/href="([^"]+)"[^>]*class="PageHeader--gallerytoggle"[^>]*>\s*<span[^>]*>\s*<span[^>]*data-picto="pistenplan"/)?.[1];
+  if (!original && !link) return null;
+  return {
+    image: original,
+    // anteprima leggera (ridimensionata dal server di Svizzera Turismo)
+    thumb: original ? `https://img.myswitzerland.com/ext/w_900,c_limit,q_auto,f_auto/${original}` : null,
+    // alcune stazioni come "cartina interattiva" mettono solo la stessa immagine: in quel caso nessun link
+    interactive: link && !/static\.stnet\.ch/.test(link) ? decode(link) : null,
+  };
 }
 
 function parseDetail(html) {
@@ -271,6 +305,7 @@ function parseDetail(html) {
     snowBaseCm: resortDepth ? num(resortDepth.value) : overview.snowBaseCm ?? null,
     snowTopCm: topDepth ? num(topDepth.value) : overview.snowTopCm ?? null,
     hasCurrentData,
+    pisteMap: parsePisteMap(html),
     liftList,
     comments: parseComments(L),
     newSnowBaseCm: num(after(L, 'New snow in resort (past 24h)')?.value),
